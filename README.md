@@ -15,6 +15,8 @@ assets, branches, tags, files and commit statuses. It is a facade over
 drafts, commit-status states, release assets and labels are normalised, and
 the backend client stays at hand for whatever only one forge has.
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 **[Documentation](https://deckyard.github.io/deck-codehost/)**
 
 ## Install
@@ -56,10 +58,10 @@ and the `backend`); `"limit"`, `"timeout"`, `"closed"`, `"cancelled"` and
 
 ## Requirements
 
-Jennifer 0.27.0 or newer, with the `net` capability (it talks HTTPS to the
+Jennifer 0.28.0 or newer, with the `net` capability (it talks HTTPS to the
 forges); not usable on `jennifer-tiny`. Depends on `@deckyard/github`
-(`>=0.3.0`), `@deckyard/gitlab` (`>=0.4.0`) and `@deckyard/forgejo`
-(`>=0.4.0`); run
+(`>=0.7.0`), `@deckyard/gitlab` (`>=0.7.0`) and `@deckyard/forgejo`
+(`>=0.6.0`), the first releases that run on Jennifer 0.29.0; run
 `tools/vendor-deps.sh` once before the gate.
 
 ## Development
