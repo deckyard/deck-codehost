@@ -148,9 +148,10 @@ struct loses its module identity.
 
 ## Dependencies on the interpreter
 
-Floor `>=0.27.0` (the UTF-8 codecs of `encoding.encode` / `decode`),
+Floor `>=0.28.0` (the current releases of all three backends need it),
 capability `net`. `[decks]`: `@deckyard/github`
-`>=0.3.0`, `@deckyard/gitlab` `>=0.4.0`, `@deckyard/forgejo` `>=0.4.0`. The
+`>=0.7.0`, `@deckyard/gitlab` `>=0.7.0`, `@deckyard/forgejo` `>=0.6.0` (the
+first releases with `net.TLSOptions`; 0.29.0 removed `http.TlsOptions`). The
 backends are vendored from their released tags, so unreleased backend
 changes are invisible here until released. From `jennifer`'s milestones:
 M28.57 (the decks follow the error conventions), M28.65 (transport failures
