@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.31.0
 # pragma-jennifer-capability: net
 
 /**
@@ -65,7 +65,8 @@ def const FORGEJO_DRAFT as string init '^(?i)(wip:|\[wip\])\s*';
 
 # Any draft prefix, taken off the title of a pull request Forgejo reports as
 # a draft: an instance may configure prefixes of its own.
-def const DRAFT_PREFIX as string init '^(?i)\s*(\[(draft|wip)\]|\((draft|wip)\)|(draft|wip)\s*:)\s*';
+def const DRAFT_PREFIX as string init '^(?i)\s*(\[(draft|wip)\]|\((draft|wip)\)|' +
+    '(draft|wip)\s*:)\s*';
 
 # An owner or repository name as GitHub and Forgejo allow it.
 def const NAME_PATTERN as string init '^[A-Za-z0-9_.-]+$';
@@ -428,9 +429,10 @@ func checkNumber(f as Forge, number as int) {
  *   `with*` options
  * @return {Forge} the forge
  * @example
- *   def f as codehost.Forge init codehost.fromGithub(github.withToken(github.client("github.com"), $token));
+ *   def f as codehost.Forge init
+ *       codehost.fromGithub(github.withToken(github.client("github.com"), $token));
  */
-export func fromGithub(c as github.Client) {
+export func fromGithub(c as github.Client) as Forge {
     def f as Forge;
     $f.backend = "github";
     $f.github = $c;
@@ -444,9 +446,10 @@ export func fromGithub(c as github.Client) {
  *   `with*` options
  * @return {Forge} the forge
  * @example
- *   def f as codehost.Forge init codehost.fromGitlab(gitlab.withToken(gitlab.client("gitlab.com"), $token));
+ *   def f as codehost.Forge init
+ *       codehost.fromGitlab(gitlab.withToken(gitlab.client("gitlab.com"), $token));
  */
-export func fromGitlab(c as gitlab.Client) {
+export func fromGitlab(c as gitlab.Client) as Forge {
     def f as Forge;
     $f.backend = "gitlab";
     $f.gitlab = $c;
@@ -462,7 +465,7 @@ export func fromGitlab(c as gitlab.Client) {
  * @example
  *   def f as codehost.Forge init codehost.fromForgejo(forgejo.client("codeberg.org"));
  */
-export func fromForgejo(c as forgejo.Client) {
+export func fromForgejo(c as forgejo.Client) as Forge {
     def f as Forge;
     $f.backend = "forgejo";
     $f.forgejo = $c;
@@ -488,7 +491,7 @@ export func fromForgejo(c as forgejo.Client) {
  * @example
  *   def f as codehost.Forge init codehost.connect("gitlab", "gitlab.com", $token);
  */
-export func connect(backend as string, host as string, token as string) {
+export func connect(backend as string, host as string, token as string) as Forge {
     def f as Forge;
     $f.backend = $backend;
     try {
@@ -596,7 +599,7 @@ func forgejoRepository(r as forgejo.Repository) {
  * @throws {CodehostError} kind `"codehost"` when it does not exist or the
  *   token may not see it (HTTP 404)
  */
-export func repository(f as Forge, repo as string) {
+export func repository(f as Forge, repo as string) as Repository {
     try {
         match ($f.backend) {
             when "github" { return githubRepository(github.repository($f.github, $repo)); }
@@ -626,7 +629,7 @@ export func repository(f as Forge, repo as string) {
  * @return {list of Repository} the repositories
  * @throws {CodehostError} kind `"codehost"` without a token (HTTP 401)
  */
-export func myRepositories(f as Forge) {
+export func myRepositories(f as Forge) as list of Repository {
     def out as list of Repository init [];
     try {
         match ($f.backend) {
@@ -753,7 +756,7 @@ func issueFilter(f as Forge, state as string) {
  *   repository has issues turned off
  * @throws {Error} kind `"limit"` past the backend's page cap
  */
-export func issues(f as Forge, repo as string, state as string) {
+export func issues(f as Forge, repo as string, state as string) as list of Issue {
     def out as list of Issue init [];
     try {
         def filter as string init issueFilter($f, $state);
@@ -802,7 +805,7 @@ export func issues(f as Forge, repo as string, state as string) {
  * @return {Issue} the issue
  * @throws {CodehostError} kind `"codehost"` when it does not exist (HTTP 404)
  */
-export func issue(f as Forge, repo as string, number as int) {
+export func issue(f as Forge, repo as string, number as int) as Issue {
     try {
         checkNumber($f, $number);
         match ($f.backend) {
@@ -835,11 +838,15 @@ export func issue(f as Forge, repo as string, number as int) {
  * @return {Issue} the new issue
  * @throws {CodehostError} kind `"codehost"` on an empty title
  */
-export func createIssue(f as Forge, repo as string, title as string, body as string) {
+export func createIssue(f as Forge, repo as string, title as string, body as string) as Issue {
     try {
         match ($f.backend) {
-            when "github" { return githubIssue(github.createIssue($f.github, $repo, $title, $body)); }
-            when "gitlab" { return gitlabIssue(gitlab.createIssue($f.gitlab, $repo, $title, $body)); }
+            when "github" {
+                return githubIssue(github.createIssue($f.github, $repo, $title, $body));
+            }
+            when "gitlab" {
+                return gitlabIssue(gitlab.createIssue($f.gitlab, $repo, $title, $body));
+            }
             when "forgejo" {
                 return forgejoIssue(forgejo.createIssue($f.forgejo, $repo, $title, $body));
             }
@@ -868,7 +875,7 @@ export func createIssue(f as Forge, repo as string, title as string, body as str
  * @return {Issue} the closed issue
  * @throws {CodehostError} kind `"codehost"` when it does not exist (HTTP 404)
  */
-export func closeIssue(f as Forge, repo as string, number as int) {
+export func closeIssue(f as Forge, repo as string, number as int) as Issue {
     try {
         checkNumber($f, $number);
         match ($f.backend) {
@@ -900,7 +907,7 @@ export func closeIssue(f as Forge, repo as string, number as int) {
  * @return {Issue} the reopened issue
  * @throws {CodehostError} kind `"codehost"` when it does not exist (HTTP 404)
  */
-export func reopenIssue(f as Forge, repo as string, number as int) {
+export func reopenIssue(f as Forge, repo as string, number as int) as Issue {
     try {
         checkNumber($f, $number);
         match ($f.backend) {
@@ -963,7 +970,7 @@ func gitlabComments(notes as list of gitlab.Note) {
  * @return {list of Comment} the comments
  * @throws {CodehostError} kind `"codehost"` when the issue does not exist
  */
-export func comments(f as Forge, repo as string, number as int) {
+export func comments(f as Forge, repo as string, number as int) as list of Comment {
     def out as list of Comment init [];
     try {
         checkNumber($f, $number);
@@ -1007,12 +1014,16 @@ export func comments(f as Forge, repo as string, number as int) {
  * @return {Comment} the new comment
  * @throws {CodehostError} kind `"codehost"` on an empty text
  */
-export func comment(f as Forge, repo as string, number as int, body as string) {
+export func comment(f as Forge, repo as string, number as int, body as string) as Comment {
     try {
         checkNumber($f, $number);
         match ($f.backend) {
-            when "github" { return githubComment(github.comment($f.github, $repo, $number, $body)); }
-            when "gitlab" { return gitlabComment(gitlab.addNote($f.gitlab, $repo, $number, $body)); }
+            when "github" {
+                return githubComment(github.comment($f.github, $repo, $number, $body));
+            }
+            when "gitlab" {
+                return gitlabComment(gitlab.addNote($f.gitlab, $repo, $number, $body));
+            }
             when "forgejo" {
                 return forgejoComment(forgejo.comment($f.forgejo, $repo, $number, $body));
             }
@@ -1043,7 +1054,7 @@ export func comment(f as Forge, repo as string, number as int, body as string) {
  * @throws {CodehostError} kind `"codehost"` when the repository does not
  *   exist
  */
-export func labels(f as Forge, repo as string) {
+export func labels(f as Forge, repo as string) as list of Label {
     def out as list of Label init [];
     try {
         match ($f.backend) {
@@ -1110,7 +1121,7 @@ export func createLabel(
     repo as string,
     name as string,
     color as string,
-    description as string) {
+    description as string) as Label {
     try {
         match ($f.backend) {
             when "github" {
@@ -1244,14 +1255,20 @@ func forgejoCompleted(
  * @throws {CodehostError} kind `"codehost"` on an empty name, or a name
  *   with a comma on GitLab
  */
-export func setIssueLabels(f as Forge, repo as string, number as int, names as list of string) {
+export func setIssueLabels(
+    f as Forge,
+    repo as string,
+    number as int,
+    names as list of string) as list of string {
     try {
         checkNumber($f, $number);
         match ($f.backend) {
             when "github" {
                 return githubLabelNames(github.setIssueLabels($f.github, $repo, $number, $names));
             }
-            when "gitlab" { return gitlab.setIssueLabels($f.gitlab, $repo, $number, $names).labels; }
+            when "gitlab" {
+                return gitlab.setIssueLabels($f.gitlab, $repo, $number, $names).labels;
+            }
             when "forgejo" {
                 forgejoCheckNames($f, $names);
                 def got as list of string init forgejoLabelNames(forgejo.setIssueLabels(
@@ -1289,7 +1306,11 @@ export func setIssueLabels(f as Forge, repo as string, number as int, names as l
  * @throws {CodehostError} kind `"codehost"` on no or an empty name, or a
  *   name with a comma on GitLab
  */
-export func addIssueLabels(f as Forge, repo as string, number as int, names as list of string) {
+export func addIssueLabels(
+    f as Forge,
+    repo as string,
+    number as int,
+    names as list of string) as list of string {
     try {
         checkNumber($f, $number);
         if (len($names) == 0) {
@@ -1299,7 +1320,9 @@ export func addIssueLabels(f as Forge, repo as string, number as int, names as l
             when "github" {
                 return githubLabelNames(github.addIssueLabels($f.github, $repo, $number, $names));
             }
-            when "gitlab" { return gitlab.addIssueLabels($f.gitlab, $repo, $number, $names).labels; }
+            when "gitlab" {
+                return gitlab.addIssueLabels($f.gitlab, $repo, $number, $names).labels;
+            }
             when "forgejo" {
                 forgejoCheckNames($f, $names);
                 def got as list of string init forgejoLabelNames(forgejo.addIssueLabels(
@@ -1338,7 +1361,7 @@ export func addIssueLabels(f as Forge, repo as string, number as int, names as l
  *   do not mind (on Forgejo and Gitea the deck reads the issue's labels for
  *   the label's id)
  */
-export func removeIssueLabel(f as Forge, repo as string, number as int, name as string) {
+export func removeIssueLabel(f as Forge, repo as string, number as int, name as string) as null {
     try {
         checkNumber($f, $number);
         match ($f.backend) {
@@ -1490,7 +1513,7 @@ func withState(found as list of ChangeRequest, state as string) {
  * @throws {CodehostError} kind `"codehost"` on another state
  * @throws {Error} kind `"limit"` past the backend's page cap
  */
-export func changeRequests(f as Forge, repo as string, state as string) {
+export func changeRequests(f as Forge, repo as string, state as string) as list of ChangeRequest {
     def out as list of ChangeRequest init [];
     try {
         if (not lists.contains(["open", "closed", "merged", "all"], $state)) {
@@ -1553,13 +1576,15 @@ export func changeRequests(f as Forge, repo as string, state as string) {
  * @return {ChangeRequest} the change request
  * @throws {CodehostError} kind `"codehost"` when it does not exist (HTTP 404)
  */
-export func changeRequest(f as Forge, repo as string, number as int) {
+export func changeRequest(f as Forge, repo as string, number as int) as ChangeRequest {
     try {
         checkNumber($f, $number);
         match ($f.backend) {
             when "github" { return githubChange(github.pullRequest($f.github, $repo, $number)); }
             when "gitlab" { return gitlabChange(gitlab.mergeRequest($f.gitlab, $repo, $number)); }
-            when "forgejo" { return forgejoChange(forgejo.pullRequest($f.forgejo, $repo, $number)); }
+            when "forgejo" {
+                return forgejoChange(forgejo.pullRequest($f.forgejo, $repo, $number));
+            }
         }
     } catch (e) {
         if (passes($e.kind)) {
@@ -1624,7 +1649,7 @@ export func createChangeRequest(
     base as string,
     title as string,
     body as string,
-    isDraft as bool) {
+    isDraft as bool) as ChangeRequest {
     if (not $isDraft) {
         def prefixes as string init "";
         if ($f.backend == "gitlab" and regex.matches(GITLAB_DRAFT, $title)) {
@@ -1694,6 +1719,19 @@ export func createChangeRequest(
     noBackend($f);
 }
 
+# setPullState closes or reopens a GitHub or Forgejo pull request through the
+# pulls endpoint: the issues endpoint, which the backend decks close through,
+# would close an issue of that number instead of answering 404.
+func setPullState(f as Forge, repo as string, number as int, state as string) {
+    def path as string init repoPath($f, $repo) + "/pulls/" + convert.toString($number);
+    def body as string init json.encode({"state": $state});
+    if ($f.backend == "github") {
+        github.call($f.github, "PATCH", $path, $body);
+    } else {
+        forgejo.call($f.forgejo, "PATCH", $path, $body);
+    }
+}
+
 /**
  * Close a change request without merging it.
  *
@@ -1703,19 +1741,19 @@ export func createChangeRequest(
  * @return {ChangeRequest} the change request
  * @throws {CodehostError} kind `"codehost"` when it does not exist (HTTP 404)
  */
-export func closeChangeRequest(f as Forge, repo as string, number as int) {
+export func closeChangeRequest(f as Forge, repo as string, number as int) as ChangeRequest {
     try {
         checkNumber($f, $number);
         match ($f.backend) {
             when "github" {
-                github.closeIssue($f.github, $repo, $number);
+                setPullState($f, $repo, $number, "closed");
                 return githubChange(github.pullRequest($f.github, $repo, $number));
             }
             when "gitlab" {
                 return gitlabChange(gitlab.closeMergeRequest($f.gitlab, $repo, $number));
             }
             when "forgejo" {
-                forgejo.closeIssue($f.forgejo, $repo, $number);
+                setPullState($f, $repo, $number, "closed");
                 return forgejoChange(forgejo.pullRequest($f.forgejo, $repo, $number));
             }
         }
@@ -1744,19 +1782,19 @@ export func closeChangeRequest(f as Forge, repo as string, number as int) {
  * @throws {CodehostError} kind `"codehost"` when it does not exist (HTTP
  *   404), or when it is merged or its branch is gone (HTTP 422)
  */
-export func reopenChangeRequest(f as Forge, repo as string, number as int) {
+export func reopenChangeRequest(f as Forge, repo as string, number as int) as ChangeRequest {
     try {
         checkNumber($f, $number);
         match ($f.backend) {
             when "github" {
-                github.reopenIssue($f.github, $repo, $number);
+                setPullState($f, $repo, $number, "open");
                 return githubChange(github.pullRequest($f.github, $repo, $number));
             }
             when "gitlab" {
                 return gitlabChange(gitlab.reopenMergeRequest($f.gitlab, $repo, $number));
             }
             when "forgejo" {
-                forgejo.reopenIssue($f.forgejo, $repo, $number);
+                setPullState($f, $repo, $number, "open");
                 return forgejoChange(forgejo.pullRequest($f.forgejo, $repo, $number));
             }
         }
@@ -1817,7 +1855,7 @@ export func mergeChangeRequest(
     repo as string,
     number as int,
     style as string,
-    deleteBranch as bool) {
+    deleteBranch as bool) as null {
     try {
         checkNumber($f, $number);
         if (not lists.contains(MERGE_STYLES, $style)) {
@@ -1877,7 +1915,7 @@ export func mergeChangeRequest(
  * @return {list of Comment} the comments
  * @throws {CodehostError} kind `"codehost"` when it does not exist
  */
-export func changeRequestComments(f as Forge, repo as string, number as int) {
+export func changeRequestComments(f as Forge, repo as string, number as int) as list of Comment {
     def out as list of Comment init [];
     try {
         checkNumber($f, $number);
@@ -1923,11 +1961,17 @@ export func changeRequestComments(f as Forge, repo as string, number as int) {
  * @return {Comment} the new comment
  * @throws {CodehostError} kind `"codehost"` on an empty text
  */
-export func commentChangeRequest(f as Forge, repo as string, number as int, body as string) {
+export func commentChangeRequest(
+    f as Forge,
+    repo as string,
+    number as int,
+    body as string) as Comment {
     try {
         checkNumber($f, $number);
         match ($f.backend) {
-            when "github" { return githubComment(github.comment($f.github, $repo, $number, $body)); }
+            when "github" {
+                return githubComment(github.comment($f.github, $repo, $number, $body));
+            }
             when "gitlab" {
                 return gitlabComment(gitlab.addMergeRequestNote($f.gitlab, $repo, $number, $body));
             }
@@ -2071,7 +2115,7 @@ func forgejoRelease(r as forgejo.Release) {
  *   exist
  * @throws {Error} kind `"limit"` past the backend's page cap
  */
-export func releases(f as Forge, repo as string) {
+export func releases(f as Forge, repo as string) as list of Release {
     def out as list of Release init [];
     try {
         match ($f.backend) {
@@ -2118,7 +2162,7 @@ export func releases(f as Forge, repo as string) {
  * @return {Release} the release
  * @throws {CodehostError} kind `"codehost"` when there is none (HTTP 404)
  */
-export func release(f as Forge, repo as string, tag as string) {
+export func release(f as Forge, repo as string, tag as string) as Release {
     try {
         match ($f.backend) {
             when "github" { return githubRelease(github.release($f.github, $repo, $tag)); }
@@ -2150,7 +2194,7 @@ export func release(f as Forge, repo as string, tag as string) {
  * @return {Release} the release
  * @throws {CodehostError} kind `"codehost"` when there is none (HTTP 404)
  */
-export func latestRelease(f as Forge, repo as string) {
+export func latestRelease(f as Forge, repo as string) as Release {
     try {
         match ($f.backend) {
             when "github" { return githubRelease(github.latestRelease($f.github, $repo)); }
@@ -2207,7 +2251,7 @@ export func createRelease(
     target as string,
     name as string,
     body as string,
-    isPrerelease as bool) {
+    isPrerelease as bool) as Release {
     try {
         match ($f.backend) {
             when "github" {
@@ -2289,7 +2333,7 @@ export func uploadAsset(
     repo as string,
     release as Release,
     name as string,
-    data as bytes) {
+    data as bytes) as Asset {
     try {
         match ($f.backend) {
             when "github" {
@@ -2350,7 +2394,7 @@ export func uploadAsset(
  *   refusal
  * @throws {Error} kind `"limit"` for a file over `maxBytes`
  */
-export func downloadAsset(f as Forge, asset as Asset, maxBytes as int) {
+export func downloadAsset(f as Forge, asset as Asset, maxBytes as int) as bytes {
     try {
         match ($f.backend) {
             when "github" {
@@ -2412,7 +2456,7 @@ export func downloadAsset(f as Forge, asset as Asset, maxBytes as int) {
  * @throws {CodehostError} kind `"codehost"` when the repository does not
  *   exist
  */
-export func branches(f as Forge, repo as string) {
+export func branches(f as Forge, repo as string) as list of Branch {
     def out as list of Branch init [];
     try {
         match ($f.backend) {
@@ -2462,7 +2506,7 @@ export func branches(f as Forge, repo as string) {
  * @throws {CodehostError} kind `"codehost"` on a bad name, or when it exists
  *   (GitHub 422, GitLab 400, Forgejo 409)
  */
-export func createBranch(f as Forge, repo as string, name as string, from as string) {
+export func createBranch(f as Forge, repo as string, name as string, from as string) as Branch {
     try {
         match ($f.backend) {
             when "github" {
@@ -2503,7 +2547,7 @@ export func createBranch(f as Forge, repo as string, name as string, from as str
  * @throws {CodehostError} kind `"codehost"` when it is protected or the
  *   default branch, or does not exist
  */
-export func deleteBranch(f as Forge, repo as string, name as string) {
+export func deleteBranch(f as Forge, repo as string, name as string) as null {
     try {
         match ($f.backend) {
             when "github" {
@@ -2543,7 +2587,7 @@ export func deleteBranch(f as Forge, repo as string, name as string) {
  * @throws {CodehostError} kind `"codehost"` when the repository does not
  *   exist
  */
-export func tags(f as Forge, repo as string) {
+export func tags(f as Forge, repo as string) as list of Tag {
     def out as list of Tag init [];
     try {
         match ($f.backend) {
@@ -2598,7 +2642,7 @@ export func createTag(
     repo as string,
     name as string,
     target as string,
-    message as string) {
+    message as string) as Tag {
     try {
         match ($f.backend) {
             when "github" {
@@ -2649,7 +2693,7 @@ export func createTag(
  * @throws {CodehostError} kind `"codehost"` when it is protected or does
  *   not exist
  */
-export func deleteTag(f as Forge, repo as string, name as string) {
+export func deleteTag(f as Forge, repo as string, name as string) as null {
     try {
         match ($f.backend) {
             when "github" {
@@ -2705,7 +2749,12 @@ export func deleteTag(f as Forge, repo as string, name as string) {
  * @example
  *   def v as bytes init codehost.readFile($f, "me/app", "VERSION", "main", 4096);
  */
-export func readFile(f as Forge, repo as string, path as string, ref as string, maxBytes as int) {
+export func readFile(
+    f as Forge,
+    repo as string,
+    path as string,
+    ref as string,
+    maxBytes as int) as bytes {
     try {
         match ($f.backend) {
             when "github" { return github.readFile($f.github, $repo, $path, $ref, $maxBytes); }
@@ -2756,7 +2805,7 @@ export func writeFile(
     path as string,
     data as bytes,
     message as string,
-    branch as string) {
+    branch as string) as string {
     try {
         match ($f.backend) {
             when "github" {
@@ -2801,12 +2850,14 @@ export func deleteFile(
     repo as string,
     path as string,
     message as string,
-    branch as string) {
+    branch as string) as string {
     try {
         match ($f.backend) {
             when "github" { return github.deleteFile($f.github, $repo, $path, $message, $branch); }
             when "gitlab" { return gitlab.deleteFile($f.gitlab, $repo, $path, $message, $branch); }
-            when "forgejo" { return forgejo.deleteFile($f.forgejo, $repo, $path, $message, $branch); }
+            when "forgejo" {
+                return forgejo.deleteFile($f.forgejo, $repo, $path, $message, $branch);
+            }
         }
     } catch (e) {
         if (passes($e.kind)) {
@@ -2932,7 +2983,11 @@ func githubDirectory(f as Forge, repo as string, path as string, ref as string) 
  * @throws {CodehostError} kind `"codehost"` when it does not exist or is a
  *   file
  */
-export func listDirectory(f as Forge, repo as string, path as string, ref as string) {
+export func listDirectory(
+    f as Forge,
+    repo as string,
+    path as string,
+    ref as string) as list of Entry {
     def out as list of Entry init [];
     try {
         match ($f.backend) {
@@ -3068,7 +3123,7 @@ export func setCommitStatus(
     state as string,
     context as string,
     description as string,
-    targetUrl as string) {
+    targetUrl as string) as CommitStatus {
     try {
         if (not lists.contains(STATUS_STATES, $state)) {
             fail(
@@ -3134,7 +3189,7 @@ export func setCommitStatus(
  * @throws {CodehostError} kind `"codehost"` on a bad SHA, or when the
  *   commit does not exist
  */
-export func commitStatuses(f as Forge, repo as string, sha as string) {
+export func commitStatuses(f as Forge, repo as string, sha as string) as list of CommitStatus {
     def out as list of CommitStatus init [];
     try {
         match ($f.backend) {

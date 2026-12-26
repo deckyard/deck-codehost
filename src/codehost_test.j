@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.31.0
 
 /**
  * The conformance suite: jennifer test src/codehost_test.j
@@ -175,6 +175,21 @@ func lines(backend as string, seen as list of Seen) {
 }
 
 /**
+ * The requests without their query, where the backend's paging is its own.
+ *
+ * @param seen {list of Seen} the requests
+ * @return {list of Seen} the requests, no query
+ */
+func unqueried(seen as list of Seen) {
+    def out as list of Seen init [];
+    for (def s in $seen) {
+        $s.query = "";
+        $out[] = $s;
+    }
+    return $out;
+}
+
+/**
  * Check the requests a backend sent.
  *
  * @param backend {string} the backend
@@ -192,7 +207,7 @@ func expect(backend as string, seen as list of Seen, want as list of string) {
  * @return {string} the canonical text
  */
 func canon(text as string) {
-    return json.encodeWith(json.decode($text), json.EncodeOptions{canonical: true});
+    return json.encode(json.decode($text), json.EncodeOptions{canonical: true});
 }
 
 /**
@@ -663,7 +678,8 @@ func testComments() {
         if ($b == "gitlab") {
             $body = "[" + SYSTEM_NOTE_GL + "," + NOTE_GL + "]";
             $want = [
-                "GET /api/v4/projects/me/app/issues/12/notes?sort=asc&order_by=created_at&per_page=100"
+                "GET /api/v4/projects/me/app/issues/12/notes?sort=asc&order_by=created_at&" +
+                    "per_page=100"
             ];
         } elseif ($b == "forgejo") {
             $want = ["GET /api/v1/repos/me/app/issues/12/comments?limit=50&page=1"];
@@ -850,13 +866,13 @@ func testRemoveIssueLabel() {
                 answer(204, "")
             ];
             $want = [
-                "GET /api/v1/repos/me/app/issues/12/labels?limit=50&page=1",
+                "GET /api/v1/repos/me/app/issues/12/labels",
                 "DELETE /api/v1/repos/me/app/issues/12/labels/7"
             ];
         }
         def fk as Fake init fake($replies);
         removeIssueLabel(forgeOn($b, $fk), "me/app", 12, "needs triage");
-        def seen as list of Seen init finish($fk);
+        def seen as list of Seen init unqueried(finish($fk));
         expect($b, $seen, $want);
         if ($b == "gitlab") {
             expectBody($seen[0], '{"remove_labels":"needs triage"}');
@@ -867,7 +883,7 @@ func testRemoveIssueLabel() {
 func testForgejoRemovesALabelItLacksWithoutAWord() {
     def fk as Fake init fake([ok('[{"id":9,"name":"bug"}]')]);
     removeIssueLabel(forgeOn("forgejo", $fk), "me/app", 12, "needs triage");
-    expect("forgejo", finish($fk), ["GET /api/v1/repos/me/app/issues/12/labels?limit=50&page=1"]);
+    expect("forgejo", unqueried(finish($fk)), ["GET /api/v1/repos/me/app/issues/12/labels"]);
 }
 
 func testLabelColoursAreLowerCase() {
@@ -969,7 +985,8 @@ func testCreateChangeRequest() {
     for (def b in BACKENDS) {
         def body as string init PULL_GH;
         def want as list of string init ["POST /api/v3/repos/me/app/pulls"];
-        def sent as string init '{"head":"fix","base":"main","title":"Fix crash","body":"Fixes #12.",' +
+        def sent as string init '{"head":"fix","base":"main","title":"Fix crash",' +
+            '"body":"Fixes #12.",' +
             '"draft":false}';
         if ($b == "gitlab") {
             $body = MERGE_GL;
@@ -1185,11 +1202,11 @@ func testNumbersAreChecked() {
 func testCloseAndReopenChangeRequest() {
     for (def b in BACKENDS) {
         def closed as string init strings.replace(PULL_GH, '"state":"open"', '"state":"closed"');
-        def replies as list of Reply init [ok(ISSUE_GH), ok($closed), ok(ISSUE_GH), ok(PULL_GH)];
+        def replies as list of Reply init [ok(PULL_GH), ok($closed), ok(PULL_GH), ok(PULL_GH)];
         def want as list of string init [
-            "PATCH /api/v3/repos/me/app/issues/3",
+            "PATCH /api/v3/repos/me/app/pulls/3",
             "GET /api/v3/repos/me/app/pulls/3",
-            "PATCH /api/v3/repos/me/app/issues/3",
+            "PATCH /api/v3/repos/me/app/pulls/3",
             "GET /api/v3/repos/me/app/pulls/3"
         ];
         if ($b == "gitlab") {
@@ -1203,11 +1220,11 @@ func testCloseAndReopenChangeRequest() {
             ];
         } elseif ($b == "forgejo") {
             $closed = strings.replace(PULL_FJ, '"state":"open"', '"state":"closed"');
-            $replies = [ok(ISSUE_FJ), ok($closed), ok(ISSUE_FJ), ok(PULL_FJ)];
+            $replies = [ok(PULL_FJ), ok($closed), ok(PULL_FJ), ok(PULL_FJ)];
             $want = [
-                "PATCH /api/v1/repos/me/app/issues/3",
+                "PATCH /api/v1/repos/me/app/pulls/3",
                 "GET /api/v1/repos/me/app/pulls/3",
-                "PATCH /api/v1/repos/me/app/issues/3",
+                "PATCH /api/v1/repos/me/app/pulls/3",
                 "GET /api/v1/repos/me/app/pulls/3"
             ];
         }
@@ -1222,6 +1239,22 @@ func testCloseAndReopenChangeRequest() {
         } else {
             expectBody($seen[0], '{"state":"closed"}');
         }
+    }
+}
+
+# The number of an issue is a 404, and the issue stays as it is.
+func testCloseChangeRequestLeavesAnIssue() {
+    for (def b in ["github", "forgejo"]) {
+        def fk as Fake init fake([answer(404, '{"message":"Not Found"}')]);
+        try {
+            closeChangeRequest(forgeOn($b, $fk), "me/app", 7);
+            missed();
+        } catch (e) {
+            testing.assertEqual($e.kind, ERROR_KIND);
+            testing.assertEqual($e.status, 404);
+        }
+        def seen as list of Seen init finish($fk);
+        testing.assertTrue(strings.endsWith($seen[0].path, "/repos/me/app/pulls/7"));
     }
 }
 
@@ -1319,7 +1352,8 @@ func testChangeRequestComments() {
         if ($b == "gitlab") {
             $body = "[" + NOTE_GL + "," + SYSTEM_NOTE_GL + "]";
             $want = [
-                "GET /api/v4/projects/me/app/merge_requests/3/notes?sort=asc&order_by=created_at&per_page=100"
+                "GET /api/v4/projects/me/app/merge_requests/3/notes?sort=asc&order_by=created_at&" +
+                    "per_page=100"
             ];
         } elseif ($b == "forgejo") {
             $want = ["GET /api/v1/repos/me/app/issues/3/comments?limit=50&page=1"];
@@ -1787,7 +1821,8 @@ func testListDirectory() {
                 '{"name":"up","path":"docs/up","type":"blob","mode":"120000","id":"l1"},' +
                 '{"name":"lib","path":"docs/lib","type":"commit","mode":"160000","id":"s1"}]';
             $want = [
-                "GET /api/v4/projects/me/app/repository/tree?pagination=keyset&path=docs&ref=main&per_page=100"
+                "GET /api/v4/projects/me/app/repository/tree?pagination=keyset&path=docs&" +
+                    "ref=main&per_page=100"
             ];
             $size = 0;
             $linkSize = 0;
@@ -1965,12 +2000,12 @@ func testCommitStatuses() {
     }
 }
 
-# @deckyard/gitlab (0.2.0 and later) reverses GitLab's oldest-first list
-# itself; codehost keeps the deck's order and reads no ids (it reversed a
-# list whose first id was below its last before).
+# @deckyard/gitlab reverses GitLab's oldest-first list
+# itself; codehost keeps the deck's order and reads no ids.
 func testGitlabStatusesKeepTheDecksOrder() {
     def fk as Fake init fake([
-        ok('[{"id":9,"name":"first","status":"failed"},{"id":7,"name":"second","status":"success"}]')
+        ok('[{"id":9,"name":"first","status":"failed"},{"id":7,"name":"second",' +
+            '"status":"success"}]')
     ]);
     def got as list of CommitStatus init commitStatuses(forgeOn("gitlab", $fk), "me/app", SHA);
     testing.assertEqual([$got[0].context, $got[1].context], ["second", "first"]);

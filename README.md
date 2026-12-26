@@ -58,10 +58,10 @@ and the `backend`); `"limit"`, `"timeout"`, `"closed"`, `"cancelled"` and
 
 ## Requirements
 
-Jennifer 0.28.0 or newer, with the `net` capability (it talks HTTPS to the
+Jennifer 0.31.0 or newer, with the `net` capability (it talks HTTPS to the
 forges); not usable on `jennifer-tiny`. Depends on `@deckyard/github`
-(`>=0.7.0`), `@deckyard/gitlab` (`>=0.7.0`) and `@deckyard/forgejo`
-(`>=0.6.0`), the first releases that run on Jennifer 0.29.0; run
+(`>=0.8.0`), `@deckyard/gitlab` (`>=0.9.0`) and `@deckyard/forgejo`
+(`>=0.7.0`); run
 `tools/vendor-deps.sh` once before the gate.
 
 ## Development
