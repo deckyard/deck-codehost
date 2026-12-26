@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -65,8 +62,8 @@ client.
   forge would read as a draft. Another forge's prefix passes as text.
 - **Labels by name.** Forgejo silently drops a name it has no repository or
   organisation label for, so the deck sets the labels first, then creates
-  the dropped ones in `LABEL_COLOR` and adds them. Listing repository labels
-  first, as an earlier version did, duplicated organisation labels.
+  the dropped ones in `LABEL_COLOR` and adds them. It does not list
+  repository labels first, which would duplicate organisation labels.
 - **Merging.** Styles `merge`, `squash` and `rebase`; GitLab's `rebase` is
   refused because its merge method is a project setting. The head branch is
   deleted only when it lives in the same repository, on every forge.
@@ -106,13 +103,14 @@ struct loses its module identity.
 - Tokens go only where the backend decks send them: an asset download is
   allowed only from the forge's own address, with the token; links to other
   hosts are refused.
-- Plain http to another machine is refused by the github and forgejo
-  backends unless their client allows it; `connect` does not, so such a
-  setup goes through `fromGithub` or `fromForgejo` with the option.
+- Plain http to another machine is refused by the github, gitlab and
+  forgejo backends unless their client allows it; `connect` does not, so
+  such a setup goes through `fromGithub`, `fromGitlab` or `fromForgejo` with
+  the option.
 - `readFile` and `downloadAsset` take `maxBytes` (0 for 64 MiB, negative for
-  no limit). It is passed to the github and gitlab decks; the forgejo deck
-  reads at most 64 MiB whatever the cap, so the deck checks the length after
-  that read. Over the cap is kind `"limit"`.
+  no limit). It is passed to the github and gitlab decks, and to the
+  forgejo deck's `downloadAsset`; forgejo's file read takes no cap and
+  stops at 64 MiB, so `readFile` checks the length after that read. Over the cap is kind `"limit"`.
 - Page caps, timeouts and retries are the backend decks'.
 - Empty label names are refused before anything is sent.
 
@@ -148,10 +146,11 @@ struct loses its module identity.
 
 ## Dependencies on the interpreter
 
-Floor `>=0.28.0` (the current releases of all three backends need it),
+Floor `>=0.31.0`, whose `json.encode` takes options (the backends need
+0.29.0),
 capability `net`. `[decks]`: `@deckyard/github`
-`>=0.7.0`, `@deckyard/gitlab` `>=0.7.0`, `@deckyard/forgejo` `>=0.6.0` (the
-first releases with `net.TLSOptions`; 0.29.0 removed `http.TlsOptions`). The
+`>=0.8.0`, `@deckyard/gitlab` `>=0.9.0`, `@deckyard/forgejo` `>=0.7.0`, the
+releases this version is tested against. The
 backends are vendored from their released tags, so unreleased backend
 changes are invisible here until released. From `jennifer`'s milestones:
 M28.57 (the decks follow the error conventions), M28.65 (transport failures
